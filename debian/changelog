@@ -1,0 +1,13 @@
+havora-valkey (0.1.0) unstable; urgency=medium
+
+  * Gemeinsames Valkey als eigenes Modul valkey (ADR 0030), herausgelöst
+    aus havora-db 0.3.0: Container havora-valkey (Image
+    havora-valkey/valkey:9.1, nur 127.0.0.1:6379) des Dienstnutzers
+    hv-valkey, nur solange ein aktives Modul valkey nennt (havora-core
+    >= 0.30.0). Je Modul ein ACL-Nutzer mit eigenem Präfix ohne @admin
+    und @dangerous, Neuladen per ACL LOAD, Append-Only-Datei auf dem
+    Dataset valkey/data, maxmemory mit volatile-lru (valkey.maxmemory).
+    Dienst „Valkey“ in havora status. Daten des alten Valkey (db/valkey)
+    werden nicht übernommen (Cache bzw. Broker).
+
+ -- Thorsten Spille <thorsten.spille@gmail.com>  Mon, 02 Nov 2026 20:00:00 +0100

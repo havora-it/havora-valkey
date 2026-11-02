@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "valkey": {
+      "type": "object",
+      "additionalProperties": false,
+      "default": {},
+      "description": "Gemeinsames Valkey (havora-valkey). Nutzer legen die Module selbst an (module.yaml: valkey); hier nur Grenzen.",
+      "properties": {
+        "maxmemory": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(mb|gb)$",
+          "default": "160mb",
+          "description": "Speichergrenze (maxmemory); darüber verdrängt Valkey nur Schlüssel mit Ablaufzeit (Cache), nie Aufträge der Broker. Muss unter MemoryHigh der Unit (192M) bleiben"
+        }
+      }
+    }
+  }
+}
