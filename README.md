@@ -21,7 +21,7 @@ Stand 0.1.0:
 
 ## Valkey der Module (Schnittstelle)
 
-Ein Modul, das einen Schlüssel-Wert-Speicher braucht (Broker für Celery, Cache), nennt ihn in `module.yaml` (havora-core ≥ 0.22.0, Modul `valkey` ab havora-core 0.30.0, README von havora-core) und hängt im Paket von `havora-valkey` ab:
+Ein Modul, das einen Schlüssel-Wert-Speicher braucht (Broker für Celery, Cache), nennt ihn in `module.yaml` (havora-core ≥ 0.22.0, Modul `valkey` ab havora-core 0.33.0, README von havora-core) und hängt im Paket von `havora-valkey` ab:
 
 ```yaml
 requires: [host, valkey]
