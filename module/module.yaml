@@ -1,0 +1,47 @@
+# Gemeinsames Valkey (Redis-kompatibel) für Broker und Cache der Module
+# (Paket havora-valkey, ADR 0030; CLAUDE.md: „gemeinsames Redis/Valkey“).
+# Rootless im Container havora-valkey des Dienstnutzers hv-valkey, nur auf
+# 127.0.0.1:6379, und nur, solange ein aktives Modul es nennt (module.yaml:
+# valkey, havora-core >= 0.22.0): je Modul ein ACL-Nutzer mit eigenem
+# Präfix. Bis 0.3.0 lief Valkey in havora-db (Dienstnutzer hv-db).
+name: valkey
+package: havora-valkey
+# Aktiv, sobald das Paket installiert ist (Abhängigkeit eines Moduls wie
+# havora-dms); der Container läuft trotzdem nur mit Nutzern (valkey_users)
+tier: base
+user: hv-valkey
+datasets:
+  # Home: Umgebung, ACL (acl/), Podman-Speicher (Image)
+  - name: valkey
+  # Append-Only-Datei und RDB-Snapshots (/data im Container); klein, Vorgabe
+  - name: valkey/data
+requires: [host]
+secrets:
+  # Verwaltungsnutzer havora (ACL LOAD beim Neuladen, Fehlersuche); gleicher
+  # Name wie in havora-db 0.3.0, der Wert bleibt beim Umstieg
+  - {name: valkey_admin, type: token}
+healthchecks: [havora-valkey]
+status_checks:
+  # Valkey antwortet, Zahl der Nutzer der Module (nur mit Nutzern)
+  - run: bin/status
+files:
+  # Nutzer und Präfixe der Module; Neuladen übernimmt sie ohne Neustart
+  # (ACL LOAD). Verzeichnis statt Datei eingebunden: apply ersetzt die
+  # Datei, eine eingebundene Datei bliebe alt
+  - template: valkey-users.acl.j2
+    dest: "{{ home }}/acl/users.acl"
+    mode: "0600"
+    owner: hv-valkey
+    when: "valkey_users"
+    reload: [havora-valkey.service]
+  # Passwort des Verwaltungsnutzers für valkey-cli im Container
+  - template: valkey.env.j2
+    dest: "{{ home }}/valkey.env"
+    mode: "0600"
+    owner: hv-valkey
+    when: "valkey_users"
+    reload: [havora-valkey.service]
+    restart: true
+quadlets:
+  - file: havora-valkey.container
+    when: "valkey_users"
