@@ -14,7 +14,11 @@ datasets:
   # Home: Umgebung, ACL (acl/), Podman-Speicher (Image)
   - name: valkey
   # Append-Only-Datei und RDB-Snapshots (/data im Container); klein, Vorgabe
+  # Ohne 5-Minuten-Snapshots (frequent) von havora snapshot auto (havora-core
+  # >= 0.40.0, Entscheidung Thorsten): Datenbanken schreiben ständig, stündlich
+  # und seltener reicht
   - name: valkey/data
+    properties: {"com.sun:auto-snapshot:frequent": "false"}
 requires: [host]
 secrets:
   # Verwaltungsnutzer havora (ACL LOAD beim Neuladen, Fehlersuche); gleicher

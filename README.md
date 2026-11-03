@@ -13,7 +13,7 @@ Stand 0.1.0:
 | Was | Wo |
 |---|---|
 | Home von `hv-valkey`: Umgebung, ACL, Podman-Speicher | `<pool>/hv/valkey` → `/srv/hv/valkey` |
-| Append-Only-Datei und RDB-Snapshots (`/data`) | `<pool>/hv/valkey/data` |
+| Append-Only-Datei und RDB-Snapshots (`/data`) | `<pool>/hv/valkey/data` (ohne 5-Minuten-Snapshots) |
 | Nutzer der Module (`valkey_users`, havora-core ≥ 0.22.0) | `/srv/hv/valkey/acl/users.acl` (0600) |
 | Passwort des Verwaltungsnutzers `havora` (Secret `valkey_admin`) | `/srv/hv/valkey/valkey.env` (0600) |
 | Quadlet | `/etc/containers/systemd/users/<UID>/havora-valkey.container` |
@@ -57,7 +57,7 @@ valkey:
 
 ## Sicherung
 
-Update-Snapshots und Replikation erfassen `valkey/data` wie jedes Dataset (absturzkonsistent: Append-Only-Datei mit `everysec`, höchstens die letzte Sekunde fehlt). Valkey ist kein Ort für Daten, die nur dort liegen.
+Update-Snapshots, Replikation und die regelmäßigen Snapshots von `havora snapshot auto` (havora-core >= 0.40.0) erfassen `valkey/data` wie jedes Dataset, nur die 5-Minuten-Snapshots (`frequent`) nicht (`com.sun:auto-snapshot:frequent=false`) (absturzkonsistent: Append-Only-Datei mit `everysec`, höchstens die letzte Sekunde fehlt). Valkey ist kein Ort für Daten, die nur dort liegen.
 
 ## Bauen und testen
 
