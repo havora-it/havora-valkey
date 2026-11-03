@@ -48,7 +48,7 @@ def test_module_contract():
     assert META["name"] == "valkey" and META["package"] == "havora-valkey" and META["tier"] == "base"
     assert META["user"] == "hv-valkey" and META["requires"] == ["host"]
     datasets = {d["name"]: d.get("properties", {}) for d in META["datasets"]}
-    assert datasets == {"valkey": {}, "valkey/data": {}}
+    assert datasets == {"valkey": {}, "valkey/data": {"com.sun:auto-snapshot:frequent": "false"}}
     # Gleicher Name wie in havora-db 0.3.0: Der Wert bleibt beim Umstieg
     assert META["secrets"] == [{"name": "valkey_admin", "type": "token"}]
     assert {e["template"] for e in META["files"]} == {p.name for p in (MODULE / "templates").iterdir()}
