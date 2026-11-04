@@ -1,0 +1,71 @@
+#!/usr/bin/python3
+"""Hooks von havora-valkey (havora-core >= 0.50.0).
+
+release (havora module purge eines anderen Moduls): löscht alle Schlüssel
+mit dem Präfix des Moduls (<modul>:), als Verwaltungsnutzer havora per
+EVAL (SCAN + UNLINK, Server-seitig, kein KEYS). Den ACL-Nutzer des Moduls
+entfernt schon havora apply (valkey-users.acl ohne das Modul, ACL LOAD).
+Läuft Valkey nicht (kein Modul nutzt es mehr): Exit 75, havora-core holt
+es nach, sobald Valkey wieder läuft.
+"""
+import json
+import os
+import pwd
+import re
+import subprocess
+import sys
+
+USER = os.environ.get("HAVORA_VALKEY_USER", "hv-valkey")
+CONTAINER = "havora-valkey"
+LATER = 75
+SCRIPT = ("local c = '0' local n = 0 repeat "
+          "local r = redis.call('SCAN', c, 'MATCH', ARGV[1], 'COUNT', 1000) c = r[1] "
+          "for _, k in ipairs(r[2]) do redis.call('UNLINK', k) n = n + 1 end "
+          "until c == '0' return n")
+
+
+def podman(*args):
+    uid = pwd.getpwnam(USER).pw_uid
+    argv = ["runuser", "-u", USER, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}", "podman", *args]
+    return subprocess.run(argv, capture_output=True, text=True, cwd="/")
+
+
+def running():
+    run = podman("container", "inspect", "-f", "{{.State.Running}}", CONTAINER)
+    return run.returncode == 0 and run.stdout.strip() == "true"
+
+
+def cli(*args):
+    """valkey-cli im Container als havora (Passwort aus REDISCLI_AUTH der Umgebung des Containers)."""
+    return podman("exec", CONTAINER, "valkey-cli", "-h", "127.0.0.1", "--user", "havora", "--no-auth-warning",
+                  *args)
+
+
+def release(data):
+    valkey = data.get("valkey")
+    if not valkey:
+        return
+    prefix = valkey["prefix"]
+    # Präfix ist <modul>: (Kleinbuchstaben, Ziffern, Bindestrich); nie ein Muster
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*:", prefix):
+        raise SystemExit(f"ungültiges Präfix {prefix!r}")
+    if not running():
+        print(f"{CONTAINER} läuft nicht, später erneut")
+        sys.exit(LATER)
+    run = cli("EVAL", SCRIPT, "0", prefix + "*")
+    if run.returncode != 0 or "ERR" in run.stdout:
+        raise SystemExit(f"Schlüssel {prefix}* nicht gelöscht: {(run.stdout + run.stderr).strip()}")
+    print(f"{run.stdout.strip() or 0} Schlüssel {prefix}* gelöscht (Modul {data['module']})")
+
+
+def main():
+    hook = os.environ.get("HAVORA_HOOK")
+    data = json.loads(sys.stdin.readline())
+    if hook == "release":
+        release(data)
+    else:
+        raise SystemExit(f"unbekannter Hook {hook}")
+
+
+if __name__ == "__main__":
+    main()

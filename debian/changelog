@@ -1,3 +1,12 @@
+havora-valkey (0.2.0) unstable; urgency=medium
+
+  * Für havora-core 0.50.0: valkey_admin mit rotate: restart (havora secret
+    rotate), hooks.release (bin/hooks) löscht nach havora module purge die
+    Schlüssel des entfernten Moduls (<modul>:*, SCAN und UNLINK im Server).
+    Braucht havora-core >= 0.50.0.
+
+ -- Thorsten Spille <thorsten.spille@gmail.com>  Thu, 05 Nov 2026 03:30:00 +0100
+
 havora-valkey (0.1.1) unstable; urgency=medium
 
   * Keine 5-Minuten-Snapshots der Daten: valkey/data mit

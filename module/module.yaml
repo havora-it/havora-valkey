@@ -23,7 +23,13 @@ requires: [host]
 secrets:
   # Verwaltungsnutzer havora (ACL LOAD beim Neuladen, Fehlersuche); gleicher
   # Name wie in havora-db 0.3.0, der Wert bleibt beim Umstieg
-  - {name: valkey_admin, type: token}
+  # havora secret rotate: ACL-Datei und Umgebung neu, Valkey startet neu
+  # (valkey.env: restart); die Module behalten ihre Passwörter
+  - {name: valkey_admin, type: token, rotate: restart}
+# havora-core >= 0.50.0: release löscht nach havora module purge die
+# Schlüssel des entfernten Moduls (<modul>:*)
+hooks:
+  release: bin/hooks
 healthchecks: [havora-valkey]
 status_checks:
   # Valkey antwortet, Zahl der Nutzer der Module (nur mit Nutzern)
