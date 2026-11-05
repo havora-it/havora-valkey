@@ -3,6 +3,8 @@ havora-valkey (0.2.0) unstable; urgency=medium
   * Für havora-core 0.50.0: valkey_admin mit rotate: restart (havora secret
     rotate), hooks.release (bin/hooks) löscht nach havora module purge die
     Schlüssel des entfernten Moduls (<modul>:*, SCAN und UNLINK im Server).
+    podman exec aus den Hooks mit DBUS_SESSION_BUS_ADDRESS (sonst
+    scheitert es an den cgroup-Rechten, VM-Test 2026-11-05).
     Braucht havora-core >= 0.50.0.
 
  -- Thorsten Spille <thorsten.spille@gmail.com>  Thu, 05 Nov 2026 03:30:00 +0100

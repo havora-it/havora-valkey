@@ -26,7 +26,8 @@ SCRIPT = ("local c = '0' local n = 0 repeat "
 
 def podman(*args):
     uid = pwd.getpwnam(USER).pw_uid
-    argv = ["runuser", "-u", USER, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}", "podman", *args]
+    argv = ["runuser", "-u", USER, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}",
+            f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus", "podman", *args]
     return subprocess.run(argv, capture_output=True, text=True, cwd="/")
 
 
