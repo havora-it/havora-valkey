@@ -17,7 +17,7 @@ Stand 0.1.0:
 | Nutzer der Module (`valkey_users`, havora-core ≥ 0.22.0) | `/srv/hv/valkey/acl/users.acl` (0600) |
 | Passwort des Verwaltungsnutzers `havora` (Secret `valkey_admin`) | `/srv/hv/valkey/valkey.env` (0600) |
 | Quadlet | `/etc/containers/systemd/users/<UID>/havora-valkey.container` |
-| Dienst in `havora status`: „Valkey“ (nur mit Nutzern) | `module/bin/status` |
+| Dienst in `havora status`: „Valkey“ (ohne Nutzer OK mit `users=0`) | `module/bin/status` |
 
 ## Valkey der Module (Schnittstelle)
 

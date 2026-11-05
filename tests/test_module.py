@@ -139,8 +139,8 @@ def run_status(tmp_path, port, users=None):
 
 
 def test_status(tmp_path):
-    # Ohne Nutzer kein Dienst
-    assert run_status(tmp_path, 1) == []
+    # Ohne Nutzer OK ohne Verbindung (keine Ausgabe wäre UNKNOWN in havora status)
+    assert run_status(tmp_path, 1) == ['0 "Valkey" users=0 kein Modul nutzt Valkey, Container nicht eingerichtet']
     assert run_status(tmp_path, fake_server(b"+PONG\r\n"), ["dms"]) == \
         ['0 "Valkey" users=1 Valkey bereit, Nutzer der Module: dms']
     assert run_status(tmp_path, fake_server(b"-NOPERM\r\n"), ["dms"])[0].startswith('2 "Valkey"')
