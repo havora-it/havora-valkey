@@ -1,3 +1,12 @@
+havora-valkey (0.2.1) unstable; urgency=medium
+
+  * bin/status ohne Nutzer der Module: OK-Zeile „Valkey“ mit users=0 statt
+    keiner Ausgabe. Ohne Ausgabe meldete havora status „Havora Modul
+    valkey“ als UNKNOWN (Gesamt-E2E 2026-11-05, Vertrag status_checks
+    von havora-core).
+
+ -- Thorsten Spille <thorsten.spille@gmail.com>  Thu, 05 Nov 2026 14:00:00 +0100
+
 havora-valkey (0.2.0) unstable; urgency=medium
 
   * Für havora-core 0.50.0: valkey_admin mit rotate: restart (havora secret

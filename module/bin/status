@@ -1,9 +1,11 @@
 #!/usr/bin/python3
 """Dienst „Valkey“ für havora status (module.yaml: status_checks).
 
-Nur, solange ein Modul Valkey nutzt (ACL-Datei vorhanden): antwortet auf
-PING an 127.0.0.1:6379 (Nutzer default, nur PING), Zahl der Nutzer der
-Module. Prüft nur lesend. Ausgabe im Format des Checkmk-Local-Checks ohne
+Solange ein Modul Valkey nutzt (ACL-Datei vorhanden): antwortet auf PING an
+127.0.0.1:6379 (Nutzer default, nur PING), Zahl der Nutzer der Module. Ohne
+Nutzer läuft kein Container; dann OK mit users=0 (ohne Ausgabe meldete
+havora status den Dienst „Havora Modul valkey“ als UNKNOWN). Prüft nur
+lesend. Ausgabe im Format des Checkmk-Local-Checks ohne
 Präfix.
 """
 import os
@@ -36,6 +38,7 @@ def main():
         print(f'3 "Valkey" - ACL-Datei nicht lesbar: {e}')
         return
     if users is None:
+        print('0 "Valkey" users=0 kein Modul nutzt Valkey, Container nicht eingerichtet')
         return
     try:
         answer = valkey_answers()
