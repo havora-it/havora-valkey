@@ -8,7 +8,7 @@ src=$(cd "${1:-$(dirname "$0")/..}" && pwd)
 apt-get update -qq
 DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --no-install-recommends \
 	build-essential shellcheck pyflakes3 gitleaks python3-pytest python3-jinja2 python3-jsonschema \
-	python3-yaml debhelper devscripts lintian fakeroot >/dev/null
+	python3-yaml debhelper devscripts lintian fakeroot systemd >/dev/null
 cp -a "$src" /build && cd /build
 sh tests/lint.sh
 python3 -m pytest -q -p no:cacheprovider tests
@@ -30,4 +30,12 @@ for f in module.yaml schema.json bin/status quadlet/havora-valkey.container \
 	test -f "/usr/share/havora/modules/valkey/$f"
 done
 test -x /usr/share/havora/modules/valkey/bin/status
+# Socket-Verzeichnis (ADR 0037): tmpfiles, Gruppe, Unit nicht aktiviert
+test -f /usr/lib/tmpfiles.d/havora-valkey.conf
+getent group hv-valkey-clients >/dev/null
+test "$(systemctl is-enabled havora-valkey-rundir.service 2>/dev/null || true)" = disabled
+systemd-analyze verify /usr/lib/systemd/system/havora-valkey-rundir.service
+# Neuinstallation behält die Gruppe
+DEBIAN_FRONTEND=noninteractive apt-get install -qq -y --reinstall ../havora-valkey_*.deb >/dev/null
+getent group hv-valkey-clients >/dev/null
 echo "Installationstest OK"

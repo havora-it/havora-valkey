@@ -56,3 +56,23 @@ def test_release_later_when_stopped(hooks, monkeypatch):
     with pytest.raises(SystemExit) as e:
         run(module, monkeypatch, {"module": "dms", "valkey": {"user": "dms", "prefix": "dms:"}})
     assert e.value.code == 75 and calls == []
+
+
+def test_cli_uses_socket(monkeypatch):
+    """valkey-cli im Container über den Unix-Socket (ADR 0037), nicht über TCP."""
+    loader = importlib.machinery.SourceFileLoader("hooks2", str(ROOT / "module/bin/hooks"))
+    spec = importlib.util.spec_from_loader("hooks2", loader)
+    fresh = importlib.util.module_from_spec(spec)
+    loader.exec_module(fresh)
+    seen = []
+    monkeypatch.setattr(fresh, "podman", lambda *a: seen.append(a))
+    fresh.cli("PING")
+    assert seen == [("exec", "havora-valkey", "valkey-cli", "-s", "/run/havora-valkey/valkey.sock", "--user",
+                     "havora", "--no-auth-warning", "PING")]
+
+
+def test_release_custom_prefix(hooks, monkeypatch):
+    """Eigenes Präfix (valkey.prefix, havora-core >= 0.100.0), z. B. Authelia."""
+    module, calls = hooks
+    run(module, monkeypatch, {"module": "identity", "valkey": {"user": "identity", "prefix": "authelia-session:"}})
+    assert calls[0][2:] == ("0", "authelia-session:*")

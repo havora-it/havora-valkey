@@ -1,8 +1,9 @@
 #!/usr/bin/python3
 """Dienst „Valkey“ für havora status (module.yaml: status_checks).
 
-Solange ein Modul Valkey nutzt (ACL-Datei vorhanden): antwortet auf PING an
-127.0.0.1:6379 (Nutzer default, nur PING), Zahl der Nutzer der Module. Ohne
+Solange ein Modul Valkey nutzt (ACL-Datei vorhanden): antwortet auf PING über
+den Unix-Socket /run/havora-valkey/valkey.sock (ab 0.3.0, ADR 0037; Nutzer
+default, nur PING), Zahl der Nutzer der Module. Ohne
 Nutzer läuft kein Container; dann OK mit users=0 (ohne Ausgabe meldete
 havora status den Dienst „Havora Modul valkey“ als UNKNOWN). Prüft nur
 lesend. Ausgabe im Format des Checkmk-Local-Checks ohne
@@ -13,7 +14,7 @@ import socket
 from pathlib import Path
 
 HOME = Path(os.environ.get("HAVORA_HOME", "/srv/hv/valkey"))
-PORT = int(os.environ.get("HAVORA_VALKEY_PORT", "6379"))
+SOCKET = os.environ.get("HAVORA_VALKEY_SOCKET", "/run/havora-valkey/valkey.sock")
 
 
 def valkey_users():
@@ -26,7 +27,9 @@ def valkey_users():
 
 
 def valkey_answers():
-    with socket.create_connection(("127.0.0.1", PORT), timeout=5) as sock:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.settimeout(5)
+        sock.connect(SOCKET)
         sock.sendall(b"PING\r\n")
         return sock.recv(64)
 
@@ -43,7 +46,7 @@ def main():
     try:
         answer = valkey_answers()
     except OSError as e:
-        print(f'2 "Valkey" users={len(users)} Valkey auf 127.0.0.1:{PORT} nicht erreichbar: {e}')
+        print(f'2 "Valkey" users={len(users)} Valkey über {SOCKET} nicht erreichbar: {e}')
         return
     if not answer.startswith(b"+PONG"):
         print(f'2 "Valkey" users={len(users)} Valkey antwortet unerwartet ({answer[:40]!r})')

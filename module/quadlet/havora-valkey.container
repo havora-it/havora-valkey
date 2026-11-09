@@ -1,8 +1,11 @@
 # Gemeinsames Valkey (Redis-kompatibel), nur solange ein aktives Modul es
-# nennt (module.yaml: valkey). Nur auf 127.0.0.1:6379; Module erreichen es
-# aus ihren Containern über 169.254.1.3 (pasta, --map-host-loopback) mit
-# eigenem ACL-Nutzer, der nur Schlüssel und Kanäle mit dem Präfix des
-# Moduls sieht (templates/valkey-users.acl.j2).
+# nennt (module.yaml: valkey). Module erreichen es über den Unix-Socket
+# /run/havora-valkey/valkey.sock (ADR 0037 Punkt 9; Verzeichnis 0750
+# hv-valkey:hv-valkey-clients, Clients in der Gruppe hv-valkey-clients) und
+# für den Übergang auf 127.0.0.1:6379 bzw. aus ihren Containern über
+# 169.254.1.3 (pasta, --map-host-loopback), immer mit eigenem ACL-Nutzer,
+# der nur Schlüssel und Kanäle mit dem Präfix des Moduls sieht
+# (templates/valkey-users.acl.j2).
 [Unit]
 Description=Havora: Gemeinsames Valkey
 After=network-online.target
@@ -26,6 +29,11 @@ Volume=%h/data:/data
 # Datei) und Passwort des Verwaltungsnutzers havora für valkey-cli
 # (REDISCLI_AUTH)
 Volume=%h/acl:/etc/havora:ro
+# Verzeichnis des Sockets (systemd-tmpfiles, havora-valkey.conf), gleicher
+# Pfad wie auf dem Host; fehlt es, scheitert der Start sichtbar. Den Socket
+# legt Valkey als hv-valkey mit 0666 an: Der Schutz ist das Verzeichnis
+# (Gruppe hv-valkey-clients), die Anmeldung bleibt Pflicht
+Volume=/run/havora-valkey:/run/havora-valkey
 EnvironmentFile=%h/valkey.env
 Environment=TZ={{ config.customer.timezone }}
 # Broker und Cache: Append-Only-Datei (jede Sekunde auf die Platte), damit
@@ -33,15 +41,16 @@ Environment=TZ={{ config.customer.timezone }}
 # bleiben bei der Vorgabe von Valkey; ein leeres --save "" verliert Quadlet
 # beim Übersetzen). Speichergrenze unter MemoryHigh, verdrängt werden nur
 # Schlüssel mit Ablaufzeit (Cache), nie Aufträge
-Exec=--bind 0.0.0.0 --port 6379 --protected-mode no --aclfile /etc/havora/users.acl --dir /data --appendonly yes --appendfsync everysec --maxmemory {{ config.valkey.maxmemory }} --maxmemory-policy volatile-lru --loglevel notice
+Exec=--bind 0.0.0.0 --port 6379 --protected-mode no --unixsocket /run/havora-valkey/valkey.sock --unixsocketperm 666 --aclfile /etc/havora/users.acl --dir /data --appendonly yes --appendfsync everysec --maxmemory {{ config.valkey.maxmemory }} --maxmemory-policy volatile-lru --loglevel notice
 ReadOnly=true
 Tmpfs=/tmp
 NoNewPrivileges=true
 DropCapability=all
 LogDriver=journald
 LogOpt=tag=valkey
-# Nutzer default darf nur PING (ohne Passwort, für den Healthcheck)
-HealthCmd=env -u REDISCLI_AUTH valkey-cli -h 127.0.0.1 ping
+# Nutzer default darf nur PING (ohne Passwort, für den Healthcheck); über
+# den Socket, damit ein fehlender Socket den Container krank meldet
+HealthCmd=env -u REDISCLI_AUTH valkey-cli -s /run/havora-valkey/valkey.sock ping
 HealthInterval=30s
 HealthTimeout=10s
 HealthStartPeriod=30s
@@ -51,9 +60,12 @@ HealthOnFailure=kill
 AutoUpdate=registry
 
 [Service]
+# Alten Socket eines abgestürzten Laufs entfernen (Valkey ersetzt ihn auch
+# selbst; so bleibt kein toter Socket liegen, wenn der Start scheitert)
+ExecStartPre=-/usr/bin/rm -f /run/havora-valkey/valkey.sock
 # Geänderte Nutzerliste ohne Neustart übernehmen (ACL LOAD prüft die Datei
 # vollständig und behält sonst die alte)
-ExecReload=podman exec havora-valkey sh -c 'valkey-cli -h 127.0.0.1 --user havora --no-auth-warning acl load | grep -qx OK'
+ExecReload=podman exec havora-valkey sh -c 'valkey-cli -s /run/havora-valkey/valkey.sock --user havora --no-auth-warning acl load | grep -qx OK'
 Restart=on-failure
 RestartSec=10s
 TimeoutStartSec=120

@@ -1,1 +1,2 @@
 module/* usr/share/havora/modules/valkey
+share/tmpfiles/havora-valkey.conf usr/lib/tmpfiles.d

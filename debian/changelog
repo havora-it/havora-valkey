@@ -1,3 +1,20 @@
+havora-valkey (0.3.0) unstable; urgency=medium
+
+  * Unix-Socket nach ADR 0037 Punkt 9: Valkey lauscht zusätzlich auf
+    /run/havora-valkey/valkey.sock (0666 im Verzeichnis 0750
+    hv-valkey:hv-valkey-clients). TCP 127.0.0.1:6379 bleibt für den
+    Übergang.
+  * Verzeichnis per systemd-tmpfiles (havora-valkey.conf) und Unit
+    havora-valkey-rundir.service (module.yaml: enable, vor den
+    Containern), Gruppe hv-valkey-clients legt das postinst an.
+  * Healthcheck, ACL LOAD, release-Hook und bin/status über den Socket;
+    alter Socket wird vor dem Start entfernt.
+  * README: Schnittstelle für Clients (groups: [hv-valkey-clients],
+    PodmanArgs=--group-add=keep-groups, Volume=/run/havora-valkey),
+    valkey.prefix und socket_url (havora-core >= 0.100.0).
+
+ -- Thorsten Spille <thorsten.spille@gmail.com>  Tue, 10 Nov 2026 12:00:00 +0100
+
 havora-valkey (0.2.1) unstable; urgency=medium
 
   * bin/status ohne Nutzer der Module: OK-Zeile „Valkey“ mit users=0 statt

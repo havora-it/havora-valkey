@@ -63,7 +63,24 @@ def test_module_contract():
     assert files["valkey-users.acl.j2"]["dest"] == "{{ home }}/acl/users.acl"
     assert "restart" not in files["valkey-users.acl.j2"] and files["valkey.env.j2"]["restart"] is True
     assert META["healthchecks"] == ["havora-valkey"]
+    # Verzeichnis des Sockets vor den Containern (wie havora-antivirus)
+    assert META["enable"] == ["havora-valkey-rundir.service"]
     assert os.access(MODULE / "bin/status", os.X_OK)
+
+
+def test_rundir_packaging():
+    """Socket-Verzeichnis: tmpfiles, Unit, Gruppe im postinst, Installation (ADR 0037)."""
+    tmpfiles = (ROOT / "share/tmpfiles/havora-valkey.conf").read_text()
+    lines = [line for line in tmpfiles.splitlines() if line and not line.startswith("#")]
+    assert lines == ["d /run/havora-valkey 0750 hv-valkey hv-valkey-clients -"]
+    unit = parse((ROOT / "debian/havora-valkey.havora-valkey-rundir.service").read_text())
+    assert unit["Service"]["ExecStart"] == "/usr/bin/systemd-tmpfiles --create havora-valkey.conf"
+    assert unit["Service"]["Type"] == "oneshot" and unit["Service"]["RemainAfterExit"] == "yes"
+    postinst = (ROOT / "debian/havora-valkey.postinst").read_text()
+    assert "groupadd --system hv-valkey-clients" in postinst and "getent group hv-valkey-clients" in postinst
+    assert "share/tmpfiles/havora-valkey.conf usr/lib/tmpfiles.d" in (ROOT / "debian/havora-valkey.install").read_text()
+    rules = (ROOT / "debian/rules").read_text()
+    assert "--name=havora-valkey-rundir --no-enable --no-start" in rules
 
 
 def test_schema_defaults():
@@ -111,12 +128,18 @@ def test_quadlet_valkey():
     assert "--maxmemory-policy volatile-lru" in c["Exec"] and "--appendonly yes" in c["Exec"]
     assert "Volume=%h/acl:/etc/havora:ro" in text and "Volume=%h/data:/data" in text
     assert "acl load" in s["ExecReload"] and q["Unit"]["ConditionPathIsMountPoint"] == "%h/data"
+    # Unix-Socket nach ADR 0037 Punkt 9 (TCP bleibt für den Übergang)
+    assert "Volume=/run/havora-valkey:/run/havora-valkey" in text.splitlines()
+    assert "--unixsocket /run/havora-valkey/valkey.sock --unixsocketperm 666" in c["Exec"]
+    assert c["HealthCmd"] == "env -u REDISCLI_AUTH valkey-cli -s /run/havora-valkey/valkey.sock ping"
+    assert "-s /run/havora-valkey/valkey.sock" in s["ExecReload"]
+    assert s["ExecStartPre"] == "-/usr/bin/rm -f /run/havora-valkey/valkey.sock"
     assert "geheim-" not in text
 
 
-def fake_server(answer):
-    srv = socket.socket()
-    srv.bind(("127.0.0.1", 0))
+def fake_server(answer, path):
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(str(path))
     srv.listen(1)
 
     def serve():
@@ -125,27 +148,26 @@ def fake_server(answer):
         conn.sendall(answer)
         conn.close()
     threading.Thread(target=serve, daemon=True).start()
-    return srv.getsockname()[1]
+    return str(path)
 
 
-def run_status(tmp_path, port, users=None):
+def run_status(tmp_path, sock, users=None):
     if users is not None:
         (tmp_path / "acl").mkdir(parents=True, exist_ok=True)
         (tmp_path / "acl" / "users.acl").write_text(
             "user default on nopass -@all +ping\nuser havora on >x ~* &* +@all\n"
             + "".join(f"user {u} on >x ~{u}:* +@all\n" for u in users))
-    env = dict(os.environ, HAVORA_HOME=str(tmp_path), HAVORA_VALKEY_PORT=str(port))
+    env = dict(os.environ, HAVORA_HOME=str(tmp_path), HAVORA_VALKEY_SOCKET=str(sock))
     return subprocess.run([str(MODULE / "bin/status")], capture_output=True, text=True, env=env).stdout.splitlines()
 
 
 def test_status(tmp_path):
     # Ohne Nutzer OK ohne Verbindung (keine Ausgabe wäre UNKNOWN in havora status)
-    assert run_status(tmp_path, 1) == ['0 "Valkey" users=0 kein Modul nutzt Valkey, Container nicht eingerichtet']
-    assert run_status(tmp_path, fake_server(b"+PONG\r\n"), ["dms"]) == \
+    assert run_status(tmp_path, tmp_path / "fehlt.sock") == \
+        ['0 "Valkey" users=0 kein Modul nutzt Valkey, Container nicht eingerichtet']
+    # Über den Unix-Socket (ADR 0037)
+    assert run_status(tmp_path, fake_server(b"+PONG\r\n", tmp_path / "a.sock"), ["dms"]) == \
         ['0 "Valkey" users=1 Valkey bereit, Nutzer der Module: dms']
-    assert run_status(tmp_path, fake_server(b"-NOPERM\r\n"), ["dms"])[0].startswith('2 "Valkey"')
-    s = socket.socket()
-    s.bind(("127.0.0.1", 0))
-    port = s.getsockname()[1]
-    s.close()
-    assert "nicht erreichbar" in run_status(tmp_path, port, ["dms"])[0]
+    assert run_status(tmp_path, fake_server(b"-NOPERM\r\n", tmp_path / "b.sock"), ["dms"])[0].startswith('2 "Valkey"')
+    line = run_status(tmp_path, tmp_path / "fehlt.sock", ["dms"])[0]
+    assert line.startswith('2 "Valkey"') and "nicht erreichbar" in line and "fehlt.sock" in line
