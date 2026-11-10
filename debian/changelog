@@ -11,7 +11,7 @@ havora-valkey (0.3.0) unstable; urgency=medium
     alter Socket wird vor dem Start entfernt.
   * README: Schnittstelle für Clients (groups: [hv-valkey-clients],
     PodmanArgs=--group-add=keep-groups, Volume=/run/havora-valkey),
-    valkey.prefix und socket_url (havora-core >= 0.117.0).
+    valkey.prefix und socket_url (havora-core >= 0.121.0).
 
  -- Thorsten Spille <thorsten.spille@gmail.com>  Tue, 10 Nov 2026 12:00:00 +0100
 
