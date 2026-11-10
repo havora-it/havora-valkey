@@ -32,10 +32,10 @@ requires: [host, valkey]
 groups: [hv-valkey-clients]          # Zugriff auf den Socket (ab havora-valkey 0.3.0)
 valkey:
   patterns: [/0.celery.pidbox]       # optional: PSUBSCRIBE-Muster ohne Präfix
-  prefix: "authelia-session:"        # optional, havora-core >= 0.100.0; Standard <modul>:
+  prefix: "authelia-session:"        # optional, havora-core >= 0.107.0; Standard <modul>:
 ```
 
-**Verbindung über den Unix-Socket** (ADR 0037 Punkt 9; Paket hängt von `havora-valkey (>= 0.3.0)` und für `valkey.prefix`, `socket` und `socket_url` von `havora-core (>= 0.100.0)` ab):
+**Verbindung über den Unix-Socket** (ADR 0037 Punkt 9; Paket hängt von `havora-valkey (>= 0.3.0)` und für `valkey.prefix`, `socket` und `socket_url` von `havora-core (>= 0.107.0)` ab):
 
 - Socket `/run/havora-valkey/valkey.sock` (im Container von Valkey 0666). Geschützt ist das Verzeichnis `/run/havora-valkey` (0750 `hv-valkey:hv-valkey-clients`): Durch kommen nur root, `hv-valkey` und die Gruppe `hv-valkey-clients`. Die Anmeldung mit ACL-Nutzer und Passwort bleibt trotzdem Pflicht.
 - Der Dienstnutzer des Moduls kommt per `groups: [hv-valkey-clients]` in die Gruppe (havora apply: `usermod --append --groups`, danach Neustart seines Dienste-Managers). Die Gruppe legt havora-valkey an; ohne das Paket ist der Eintrag ein Fehler.
@@ -46,7 +46,7 @@ PodmanArgs=--group-add=keep-groups
 Volume=/run/havora-valkey:/run/havora-valkey:ro
 ```
 
-- `valkey()` liefert ab havora-core 0.100.0 `socket` (`/run/havora-valkey/valkey.sock`), `socket_dir`, `group` (`hv-valkey-clients`) und `socket_url` (`unix://<nutzer>:<passwort>@/run/havora-valkey/valkey.sock?db=0`, Format von redis-py `redis.from_url` und Celery/kombu); `host`, `port` und `url` (TCP) bleiben für den Übergang. Software mit eigenem Feld für den Socket (z. B. Authelia `session.redis.host: /run/havora-valkey/valkey.sock`) nimmt `socket`, `user` und `password` einzeln.
+- `valkey()` liefert ab havora-core 0.107.0 `socket` (`/run/havora-valkey/valkey.sock`), `socket_dir`, `group` (`hv-valkey-clients`) und `socket_url` (`unix://<nutzer>:<passwort>@/run/havora-valkey/valkey.sock?db=0`, Format von redis-py `redis.from_url` und Celery/kombu); `host`, `port` und `url` (TCP) bleiben für den Übergang. Software mit eigenem Feld für den Socket (z. B. Authelia `session.redis.host: /run/havora-valkey/valkey.sock`) nimmt `socket`, `user` und `password` einzeln.
 - `valkey.prefix`: eigenes Präfix für Software mit festem Präfix (Authelia: `authelia-session:`). Der ACL-Nutzer heißt weiter wie das Modul, sieht aber nur `<prefix>*`; `havora module purge` löscht beim Anbieter `<prefix>*`. Überlappende Präfixe aktiver Module lehnt havora-core ab.
 
 - Valkey läuft nur, solange mindestens ein aktives Modul `valkey` nennt (`when: valkey_users` an Quadlet und Dateien). Verschwindet das letzte, entfernt `apply` das Quadlet; das Dataset bleibt.
