@@ -14,7 +14,8 @@ Architecture: all
 Depends: havora-core (>= 0.50.0), havora-host (>= 0.5.0), podman, python3, ${misc:Depends}
 Description: Havora Workspace – gemeinsames Valkey (Redis-kompatibel)
  Gemeinsamer Schlüssel-Wert-Speicher (Broker und Cache) für die Module,
- rootless im Container des Dienstnutzers hv-valkey, nur auf 127.0.0.1.
+ rootless im Container des Dienstnutzers hv-valkey, über einen Unix-Socket
+ (Zugriff für die Gruppe hv-valkey-clients) und auf 127.0.0.1.
  .
  Modul valkey für havora: je Modul ein ACL-Nutzer mit eigenem Präfix
  (module.yaml: valkey), ohne Verwaltungs- und gefährliche Befehle. Läuft

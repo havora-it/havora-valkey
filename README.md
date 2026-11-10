@@ -8,6 +8,8 @@ Stand 0.1.0:
 - Valkey 9.1 läuft rootless im Container `havora-valkey` des Dienstnutzers `hv-valkey`, nur auf `127.0.0.1:6379`, und nur, solange ein aktives Modul `valkey` nennt (erstes Modul: havora-dms mit Paperless-ngx).
 - Aktiv, sobald das Paket installiert ist (Basismodul, Abhängigkeit des nutzenden Moduls); ohne Nutzer kein Container.
 
+Ab 0.3.0 zusätzlich der Unix-Socket `/run/havora-valkey/valkey.sock` nach ADR 0037 Punkt 9 (TCP `127.0.0.1:6379` bleibt für den Übergang).
+
 ## Was `havora apply` einrichtet
 
 | Was | Wo |
@@ -17,7 +19,9 @@ Stand 0.1.0:
 | Nutzer der Module (`valkey_users`, havora-core ≥ 0.22.0) | `/srv/hv/valkey/acl/users.acl` (0600) |
 | Passwort des Verwaltungsnutzers `havora` (Secret `valkey_admin`) | `/srv/hv/valkey/valkey.env` (0600) |
 | Quadlet | `/etc/containers/systemd/users/<UID>/havora-valkey.container` |
-| Dienst in `havora status`: „Valkey“ (ohne Nutzer OK mit `users=0`) | `module/bin/status` |
+| Verzeichnis des Sockets (0750 `hv-valkey:hv-valkey-clients`): beim ersten `apply` `havora-valkey-rundir.service` (`enable`), beim Booten `systemd-tmpfiles-setup` | `/run/havora-valkey` (`/usr/lib/tmpfiles.d/havora-valkey.conf`) |
+| Gruppe `hv-valkey-clients` (legt das postinst an) | `/etc/group` |
+| Dienst in `havora status`: „Valkey“ (PING über den Socket; ohne Nutzer OK mit `users=0`) | `module/bin/status` |
 
 ## Valkey der Module (Schnittstelle)
 
@@ -25,22 +29,39 @@ Ein Modul, das einen Schlüssel-Wert-Speicher braucht (Broker für Celery, Cache
 
 ```yaml
 requires: [host, valkey]
+groups: [hv-valkey-clients]          # Zugriff auf den Socket (ab havora-valkey 0.3.0)
 valkey:
-  patterns: [/0.celery.pidbox]   # optional: PSUBSCRIBE-Muster ohne Präfix
+  patterns: [/0.celery.pidbox]       # optional: PSUBSCRIBE-Muster ohne Präfix
+  prefix: "authelia-session:"        # optional, havora-core >= 0.121.0; Standard <modul>:
 ```
 
+**Verbindung über den Unix-Socket** (ADR 0037 Punkt 9; Paket hängt von `havora-valkey (>= 0.3.0)` und für `valkey.prefix`, `socket` und `socket_url` von `havora-core (>= 0.121.0)` ab):
+
+- Socket `/run/havora-valkey/valkey.sock` (im Container von Valkey 0666). Geschützt ist das Verzeichnis `/run/havora-valkey` (0750 `hv-valkey:hv-valkey-clients`): Durch kommen nur root, `hv-valkey` und die Gruppe `hv-valkey-clients`. Die Anmeldung mit ACL-Nutzer und Passwort bleibt trotzdem Pflicht.
+- Der Dienstnutzer des Moduls kommt per `groups: [hv-valkey-clients]` in die Gruppe (havora apply: `usermod --append --groups`, danach Neustart seines Dienste-Managers). Die Gruppe legt havora-valkey an; ohne das Paket ist der Eintrag ein Fehler.
+- Im Quadlet des Clients das Verzeichnis unter gleichem Pfad einbinden und die Gruppe in den Container mitnehmen (`keep-groups`, crun; ohne sie gilt die Zusatzgruppe im Container nicht mehr und das Verzeichnis ist unlesbar):
+
+```ini
+PodmanArgs=--group-add=keep-groups
+Volume=/run/havora-valkey:/run/havora-valkey:ro
+```
+
+- `valkey()` liefert ab havora-core 0.121.0 `socket` (`/run/havora-valkey/valkey.sock`), `socket_dir`, `group` (`hv-valkey-clients`) und `socket_url` (`unix://<nutzer>:<passwort>@/run/havora-valkey/valkey.sock?db=0`, Format von redis-py `redis.from_url` und Celery/kombu); `host`, `port` und `url` (TCP) bleiben für den Übergang. Software mit eigenem Feld für den Socket (z. B. Authelia `session.redis.host: /run/havora-valkey/valkey.sock`) nimmt `socket`, `user` und `password` einzeln.
+- `valkey.prefix`: eigenes Präfix für Software mit festem Präfix (Authelia: `authelia-session:`). Der ACL-Nutzer heißt weiter wie das Modul, sieht aber nur `<prefix>*`; `havora module purge` löscht beim Anbieter `<prefix>*`. Überlappende Präfixe aktiver Module lehnt havora-core ab.
+
 - Valkey läuft nur, solange mindestens ein aktives Modul `valkey` nennt (`when: valkey_users` an Quadlet und Dateien). Verschwindet das letzte, entfernt `apply` das Quadlet; das Dataset bleibt.
-- Je Modul ein ACL-Nutzer `<modul>` mit Passwort `valkey_<modul>`: nur Schlüssel `<modul>:*` und Kanäle `<modul>:*` (plus die genannten Muster wörtlich, weil Valkey bei `PSUBSCRIBE` keine Muster-Teilmengen prüft), alle Befehle außer `@admin` und `@dangerous` (`FLUSHALL`, `FLUSHDB`, `KEYS`, `CONFIG`, `DEBUG` …). Ein Modul sieht und löscht also keine Daten anderer Module. Der Client muss das Präfix setzen (Paperless: `PAPERLESS_REDIS_PREFIX=dms:`).
+- Je Modul ein ACL-Nutzer `<modul>` mit Passwort `valkey_<modul>`: nur Schlüssel `<modul>:*` und Kanäle `<modul>:*` (bzw. `<prefix>*`) (plus die genannten Muster wörtlich, weil Valkey bei `PSUBSCRIBE` keine Muster-Teilmengen prüft), alle Befehle außer `@admin` und `@dangerous` (`FLUSHALL`, `FLUSHDB`, `KEYS`, `CONFIG`, `DEBUG` …). Ein Modul sieht und löscht also keine Daten anderer Module. Der Client muss das Präfix setzen (Paperless: `PAPERLESS_REDIS_PREFIX=dms:`).
 - `default` ohne Passwort darf nur `PING` (Healthcheck), `havora` (Secret `valkey_admin`) alles; Neuladen nach einer geänderten Nutzerliste per `ACL LOAD` ohne Neustart (prüft die ganze Datei und behält bei einem Fehler die alte).
 - Die ACL-Datei darf keine Kommentare und Leerzeilen enthalten (Valkey bricht sonst den Start ab); das Template schreibt nur `user`-Zeilen.
 - Persistenz: Append-Only-Datei (`appendfsync everysec`), dazu die RDB-Snapshots nach der Vorgabe von Valkey, damit Aufträge in der Warteschlange einen Neustart überstehen. `maxmemory` (`valkey.maxmemory`, Standard `160mb`) mit `volatile-lru`: verdrängt werden nur Schlüssel mit Ablaufzeit (Cache), nie Aufträge.
 - Container: läuft als root des Containers, also als `hv-valkey` ohne Capabilities (liest die ACL-Datei 0600 selbst, auch bei `ACL LOAD`), `valkey-server` direkt statt des Entrypoints, `ReadOnly=true`, `NoNewPrivileges`, `DropCapability=all`; `MemoryHigh=192M`, `MemoryMax=256M`.
-- Port 6379 nur auf 127.0.0.1; havora-firewall gibt ihn nie öffentlich frei. Container der Module erreichen ihn über `169.254.1.3:6379` (`Network=pasta:--map-host-loopback,169.254.1.3`).
+- Port 6379 nur auf 127.0.0.1 (Übergang, bis alle Module den Socket nutzen); havora-firewall gibt ihn nie öffentlich frei. Container der Module erreichen ihn über `169.254.1.3:6379` (`Network=pasta:--map-host-loopback,169.254.1.3`).
 
 ## Container
 
 - Läuft als root des Containers, also als `hv-valkey` ohne Capabilities; `valkey-server` direkt statt des Entrypoints; `ReadOnly=true`, `NoNewPrivileges`, `DropCapability=all`, Tmpfs `/tmp`.
-- Healthcheck `valkey-cli ping` (Nutzer `default`), `Notify=healthy`, `HealthOnFailure=kill`, `Restart=on-failure`, `RestartSec=10s`; `MemoryHigh=192M`, `MemoryMax=256M`.
+- Unix-Socket: Verzeichnis `/run/havora-valkey` unter gleichem Pfad eingebunden, `--unixsocket /run/havora-valkey/valkey.sock --unixsocketperm 666`; `ExecStartPre` entfernt einen alten Socket. Healthcheck, `ACL LOAD` (Neuladen) und der release-Hook laufen über den Socket.
+- Healthcheck `valkey-cli -s /run/havora-valkey/valkey.sock ping` (Nutzer `default`), `Notify=healthy`, `HealthOnFailure=kill`, `Restart=on-failure`, `RestartSec=10s`; `MemoryHigh=192M`, `MemoryMax=256M`.
 
 ## Antwortdatei
 

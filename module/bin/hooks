@@ -17,6 +17,8 @@ import sys
 
 USER = os.environ.get("HAVORA_VALKEY_USER", "hv-valkey")
 CONTAINER = "havora-valkey"
+# Unix-Socket (ADR 0037), im Container unter gleichem Pfad
+SOCKET = "/run/havora-valkey/valkey.sock"
 LATER = 75
 SCRIPT = ("local c = '0' local n = 0 repeat "
           "local r = redis.call('SCAN', c, 'MATCH', ARGV[1], 'COUNT', 1000) c = r[1] "
@@ -37,9 +39,8 @@ def running():
 
 
 def cli(*args):
-    """valkey-cli im Container als havora (Passwort aus REDISCLI_AUTH der Umgebung des Containers)."""
-    return podman("exec", CONTAINER, "valkey-cli", "-h", "127.0.0.1", "--user", "havora", "--no-auth-warning",
-                  *args)
+    """valkey-cli im Container als havora über den Socket (Passwort aus REDISCLI_AUTH des Containers)."""
+    return podman("exec", CONTAINER, "valkey-cli", "-s", SOCKET, "--user", "havora", "--no-auth-warning", *args)
 
 
 def release(data):

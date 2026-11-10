@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# Gruppe für den Zugriff auf den Unix-Socket von Valkey (/run/havora-valkey,
+# ADR 0037): Dienstnutzer der Module, die Valkey nutzen, kommen in diese
+# Gruppe (module.yaml: groups: [hv-valkey-clients])
+if [ "$1" = configure ] && ! getent group hv-valkey-clients >/dev/null; then
+	groupadd --system hv-valkey-clients
+fi
+#DEBHELPER#
+exit 0
