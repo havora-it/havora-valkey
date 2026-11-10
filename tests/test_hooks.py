@@ -72,7 +72,7 @@ def test_cli_uses_socket(monkeypatch):
 
 
 def test_release_custom_prefix(hooks, monkeypatch):
-    """Eigenes Präfix (valkey.prefix, havora-core >= 0.113.0), z. B. Authelia."""
+    """Eigenes Präfix (valkey.prefix, havora-core >= 0.117.0), z. B. Authelia."""
     module, calls = hooks
     run(module, monkeypatch, {"module": "identity", "valkey": {"user": "identity", "prefix": "authelia-session:"}})
     assert calls[0][2:] == ("0", "authelia-session:*")
