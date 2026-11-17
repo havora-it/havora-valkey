@@ -45,7 +45,7 @@ def parse(text):
 
 
 def test_module_contract():
-    assert META["name"] == "valkey" and META["package"] == "havora-valkey" and META["tier"] == "base"
+    assert META["name"] == "valkey" and META["package"] == "havora-valkey" and META["tier"] == "standard"
     assert META["user"] == "hv-valkey" and META["requires"] == ["host"]
     datasets = {d["name"]: d.get("properties", {}) for d in META["datasets"]}
     assert datasets == {"valkey": {}, "valkey/data": {"com.sun:auto-snapshot:frequent": "false"}}

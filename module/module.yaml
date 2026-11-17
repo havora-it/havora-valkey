@@ -10,7 +10,7 @@ name: valkey
 package: havora-valkey
 # Aktiv, sobald das Paket installiert ist (Abhängigkeit eines Moduls wie
 # havora-dms); der Container läuft trotzdem nur mit Nutzern (valkey_users)
-tier: base
+tier: standard
 user: hv-valkey
 datasets:
   # Home: Umgebung, ACL (acl/), Podman-Speicher (Image)
