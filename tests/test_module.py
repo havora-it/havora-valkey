@@ -119,7 +119,7 @@ def test_quadlet_valkey():
     c, s = q["Container"], q["Service"]
     for rule in RULES:
         assert rule in text, rule
-    assert c["Image"] == "registry.havora-it.de/havora-valkey/valkey:9.1"
+    assert c["Image"] == "registry.havora-it.de/havora-valkey/valkey:9.2"
     assert c["ContainerName"] == "havora-valkey"
     assert re.findall(r"^PublishPort=(.*)$", text, re.M) == ["127.0.0.1:6379:6379/tcp"]
     assert c["User"] == "0:0" and c["Entrypoint"] == "valkey-server"

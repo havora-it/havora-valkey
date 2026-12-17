@@ -5,7 +5,7 @@ Repo `freehold-valkey` (interner Codename, siehe `freehold-docs/architektur/repo
 Gemeinsames Valkey (Redis-kompatibel) von Havora Workspace als Broker und Cache der Module, Modul `valkey` für `havora` (CLAUDE.md: „gemeinsames Redis/Valkey“; ADR 0030: Datenbanken als eigene Module). Image `havora-valkey/valkey` aus `freehold-images` (offizielles `valkey/valkey:<version>-trixie`). Bis havora-db 0.3.0 lief Valkey im Modul `db` (Dienstnutzer `hv-db`); Vertrag und Secrets sind gleich geblieben.
 
 Stand 0.1.0:
-- Valkey 9.1 läuft rootless im Container `havora-valkey` des Dienstnutzers `hv-valkey`, nur auf `127.0.0.1:6379`, und nur, solange ein aktives Modul `valkey` nennt (erstes Modul: havora-dms mit Paperless-ngx).
+- Valkey 9.2 läuft rootless im Container `havora-valkey` des Dienstnutzers `hv-valkey`, nur auf `127.0.0.1:6379`, und nur, solange ein aktives Modul `valkey` nennt (erstes Modul: havora-dms mit Paperless-ngx).
 - Aktiv, sobald das Paket installiert ist (Basismodul, Abhängigkeit des nutzenden Moduls); ohne Nutzer kein Container.
 
 Ab 0.3.0 zusätzlich der Unix-Socket `/run/havora-valkey/valkey.sock` nach ADR 0037 Punkt 9 (TCP `127.0.0.1:6379` bleibt für den Übergang).
