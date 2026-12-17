@@ -13,7 +13,7 @@ After=network-online.target
 ConditionPathIsMountPoint=%h/data
 
 [Container]
-Image=registry.havora-it.de/havora-valkey/valkey:9.1
+Image=registry.havora-it.de/havora-valkey/valkey:9.2
 ContainerName=havora-valkey
 PublishPort=127.0.0.1:6379:6379/tcp
 # Valkey läuft als root des Containers, also als hv-valkey ohne
