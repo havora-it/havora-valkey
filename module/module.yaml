@@ -28,6 +28,10 @@ secrets:
   # havora secret rotate: ACL-Datei und Umgebung neu, Valkey startet neu
   # (valkey.env: restart); die Module behalten ihre Passwörter
   - {name: valkey_admin, type: token, rotate: restart}
+# Stufe für Neustarts (ADR 0058, havora-core >= 0.185.0): wann außerhalb des
+# Wartungsfensters neu gestartet werden darf.
+restart:
+  default: session
 # havora-core >= 0.50.0: release löscht nach havora module purge die
 # Schlüssel des entfernten Moduls (<modul>:*)
 hooks:
